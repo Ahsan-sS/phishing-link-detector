@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phishing Link Detector &amp; ML Benchmark</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #232e42;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1.25rem;
+    }
+    .container { max-width: 1040px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+    h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 0.25rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+    .scanner-form { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .scanner-input {
+      flex: 1;
+      min-width: 240px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.65rem 1.15rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .btn.secondary {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .scan-result {
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-right: 0.6rem;
+    }
+    .pill.phishing { background: rgba(239, 68, 68, 0.18); color: var(--red); }
+    .pill.legit { background: rgba(16, 185, 129, 0.18); color: var(--green); }
+    .pill.offline { background: rgba(139, 155, 180, 0.18); color: var(--muted); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.55rem; font-weight: 700; margin-top: 0.3rem; }
+    .kpi-value.accent { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.8rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: none; }
+    .footer-note { color: var(--muted); font-size: 0.82rem; margin-top: 1rem; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Phishing Link Detector &amp; ML Benchmark</h1>
+        <p class="subtitle" id="meta-line">Leakage-free ColumnTransformer + Pipeline comparison</p>
+      </div>
+      <div>
+        <label class="btn secondary" for="file-input">Load outputs/metrics.json</label>
+        <input id="file-input" type="file" accept=".json" />
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="kpi-label" style="margin-bottom: 0.6rem;">Test a URL (via Trained ML Model)</div>
+      <form class="scanner-form" id="scan-form">
+        <input
+          id="url-input"
+          class="scanner-input"
+          type="text"
+          placeholder="Paste a link, e.g. http://verify-paypal.123.xyz/auth?id=9912"
+          required
+        />
+        <button class="btn" type="submit">Scan Link</button>
+      </form>
+      <div class="scan-result" id="scan-result"></div>
+    </section>
+
+    <section class="kpis">
+      <div class="card" style="margin-bottom:0;">
+        <div class="kpi-label">Winning Model</div>
+        <div class="kpi-value accent" id="kpi-winner">—</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="kpi-label">Best Test PR-AUC</div>
+        <div class="kpi-value" id="kpi-prauc">—</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="kpi-label">Optimal Threshold</div>
+        <div class="kpi-value" id="kpi-thresh">—</div>
+      </div>
+      <div class="card" style="margin-bottom:0;">
+        <div class="kpi-label">Phishing Recall</div>
+        <div class="kpi-value" id="kpi-recall">—</div>
+      </div>
+    </section>
+
+    <section class="card" style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>OOF PR-AUC</th>
+            <th>Test PR-AUC</th>
+            <th>Test ROC-AUC</th>
+            <th>Threshold</th>
+            <th>Test F-Beta</th>
+            <th>Precision</th>
+            <th>Recall</th>
+            <th>Time (s)</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+      <p class="footer-note">
+        Run <code>python train.py --demo</code> then <code>python app.py</code> to score URLs with the trained ML model.
+      </p>
+    </section>
+  </div>
+
+  <script>
+    const SAMPLE_DATA = {
+      split_mode: "stratified",
+      beta: 2.0,
+      positive_rate: 0.05,
+      n_rows: 2500,
+      best_model: "LightGBM",
+      results: [
+        { model: "LightGBM", oof_pr_auc: 0.9910, test_pr_auc: 0.9920, test_roc_auc: 0.9985, threshold: 0.350, test_f_beta: 0.9600, test_precision: 0.9230, test_recall: 0.9700, time_sec: 1.40 },
+        { model: "XGBoost", oof_pr_auc: 0.9890, test_pr_auc: 0.9905, test_roc_auc: 0.9980, threshold: 0.410, test_f_beta: 0.9510, test_precision: 0.9100, test_recall: 0.9620, time_sec: 1.85 },
+        { model: "RandomForest", oof_pr_auc: 0.9850, test_pr_auc: 0.9870, test_roc_auc: 0.9970, threshold: 0.280, test_f_beta: 0.9400, test_precision: 0.9000, test_recall: 0.9500, time_sec: 2.60 },
+        { model: "LogReg", oof_pr_auc: 0.9620, test_pr_auc: 0.9650, test_roc_auc: 0.9910, threshold: 0.580, test_f_beta: 0.9010, test_precision: 0.8400, test_recall: 0.9180, time_sec: 0.32 }
+      ]
+    };
+
+    function showScanResult(res) {
+      const box = document.getElementById("scan-result");
+      const cls = res.label === "PHISHING" ? "phishing" : "legit";
+      box.style.display = "block";
+      box.innerHTML = `
+        <span class="pill ${cls}">${res.label}</span>
+        <strong>Score:</strong> ${res.probability} (threshold: ${res.threshold})
+        <div style="color: var(--muted); font-size: 0.84rem; margin-top: 0.35rem;">
+          Model: ${res.model}
+        </div>
+      `;
+    }
+
+    function showOfflineNotice(msg) {
+      const box = document.getElementById("scan-result");
+      box.style.display = "block";
+      box.innerHTML = `<span class="pill offline">SERVER OFFLINE</span><span>${msg}</span>`;
+    }
+
+    document.getElementById("scan-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = document.getElementById("url-input").value.trim();
+      if (!url) return;
+      try {
+        const resp = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          showOfflineNotice(data.error || "Prediction failed.");
+          return;
+        }
+        showScanResult(data);
+      } catch {
+        showOfflineNotice("Run <code>python train.py --demo</code> then <code>python app.py</code> to score URLs with the trained ML model.");
+      }
+    });
+
+    function render(data) {
+      const winner = data.results[0];
+      document.getElementById("meta-line").textContent =
+        `Split: ${data.split_mode} • Rows: ${data.n_rows.toLocaleString()} • Phishing Rate: ${(data.positive_rate * 100).toFixed(2)}% • F-beta: ${data.beta}`;
+      document.getElementById("kpi-winner").textContent = data.best_model;
+      document.getElementById("kpi-prauc").textContent = winner.test_pr_auc.toFixed(4);
+      document.getElementById("kpi-thresh").textContent = winner.threshold.toFixed(3);
+      document.getElementById("kpi-recall").textContent = `${(winner.test_recall * 100).toFixed(1)}%`;
+
+      document.getElementById("table-body").innerHTML = data.results.map((r, idx) => `
+        <tr>
+          <td><strong>${r.model}</strong>${idx === 0 ? ' ★' : ''}</td>
+          <td>${r.oof_pr_auc.toFixed(4)}</td>
+          <td>${r.test_pr_auc.toFixed(4)}</td>
+          <td>${r.test_roc_auc.toFixed(4)}</td>
+          <td>${r.threshold.toFixed(3)}</td>
+          <td>${r.test_f_beta.toFixed(4)}</td>
+          <td>${r.test_precision.toFixed(4)}</td>
+          <td>${r.test_recall.toFixed(4)}</td>
+          <td>${r.time_sec.toFixed(2)}</td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) file.text().then((txt) => render(JSON.parse(txt)));
+    });
+
+    fetch("./outputs/metrics.json")
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then(render)
+      .catch(() => render(SAMPLE_DATA));
+  </script>
+</body>
+</html>
